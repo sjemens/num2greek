@@ -43,17 +43,19 @@ module Num2Greek
     def print_words(arg)
       raise ArgumentError, "invalid number: #{arg}" unless arg.match?(NUMBER)
 
-      @stdout.puts Num2Greek.convert(parse(arg), gender: @gender)
+      @stdout.puts words(arg)
       true
     rescue ArgumentError, RangeError => e
       @stderr.puts "num2greek: #{e.message}"
       false
     end
 
-    # Integer for whole numbers, exact Rational for decimals.
-    def parse(arg)
+    # Decimals keep their fractional digits as written, so 1,50 reads πενήντα.
+    def words(arg)
       whole, fraction = arg.delete(".").split(",")
-      fraction ? Rational("#{whole}.#{fraction}") : Integer(whole, 10)
+      return Num2Greek.convert(Integer(whole, 10), gender: @gender) unless fraction
+
+      Num2Greek.convert_decimal(Integer(whole, 10).abs, fraction, negative: whole.start_with?("-"), gender: @gender)
     end
 
     def parser

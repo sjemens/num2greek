@@ -78,6 +78,18 @@ class Num2GreekTest < Minitest::Test
     assert_greek "ένας κόμμα ένας", 1.1, gender: :masculine
   end
 
+  def test_convert_decimal_keeps_written_digits
+    assert_equal "ένα κόμμα πενήντα", Num2Greek.convert_decimal(1, "50")
+    assert_equal "δύο κόμμα μηδέν", Num2Greek.convert_decimal(2, "0")
+    assert_equal "μείον μηδέν κόμμα μηδέν πέντε", Num2Greek.convert_decimal(0, "05", negative: true)
+    assert_equal "μία κόμμα δέκα", Num2Greek.convert_decimal(1, "10", gender: :feminine)
+    assert_raises(ArgumentError) { Num2Greek.convert_decimal(-1, "5") }
+    assert_raises(ArgumentError) { Num2Greek.convert_decimal(1, 5) }
+    assert_raises(ArgumentError) { Num2Greek.convert_decimal(1, "5a") }
+    assert_raises(ArgumentError) { Num2Greek.convert_decimal(1, "") }
+    assert_raises(RangeError) { Num2Greek.convert_decimal(1, "1234567890123456") }
+  end
+
   def test_invalid_decimals
     assert_raises(ArgumentError) { Num2Greek.convert(Rational(1, 3)) }
     assert_raises(ArgumentError) { Num2Greek.convert(Float::NAN) }

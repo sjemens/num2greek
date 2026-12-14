@@ -71,20 +71,42 @@ module Num2Greek
     end
   end
 
+  # Reads a decimal from its written parts, keeping every fractional digit,
+  # trailing zeros included:
+  #
+  #   Num2Greek.convert_decimal(1, "50")                  # => "ένα κόμμα πενήντα"
+  #   Num2Greek.convert_decimal(0, "05", negative: true)  # => "μείον μηδέν κόμμα μηδέν πέντε"
+  #
+  # +whole+ is the non-negative integer part and +fraction_digits+ the digits
+  # after the decimal mark, as a String. Use this when the input is text;
+  # #convert only sees a number's value, so it reads 1.50 as 1.5.
+  def convert_decimal(whole, fraction_digits, negative: false, gender: :neuter)
+    raise ArgumentError, "unknown gender #{gender.inspect}" unless GENDERS.include?(gender)
+    unless whole.is_a?(Integer) && !whole.negative?
+      raise ArgumentError, "whole part must be a non-negative Integer, got #{whole.inspect}"
+    end
+    unless fraction_digits.is_a?(String) && fraction_digits.match?(/\A\d+\z/)
+      raise ArgumentError, "fraction digits must be a String of digits, got #{fraction_digits.inspect}"
+    end
+
+    fraction = fraction_digits.to_i
+    if fraction > MAX
+      raise RangeError, "#{whole}.#{fraction_digits} has too many decimal digits (at most #{MAX.digits.size})"
+    end
+
+    leading_zeros = fraction_digits.size - fraction.digits.size
+    words = [integer_words(whole, gender), "κόμμα", *([SMALL[0]] * leading_zeros), integer_words(fraction, gender)]
+    words.unshift("μείον") if negative
+    words.join(" ")
+  end
+
   def decimal_words(number, gender)
     return integer_words(number.to_i, gender) if number.denominator == 1
 
     places = decimal_places(number)
     whole = number.abs.truncate
     fraction = ((number.abs - whole) * (10**places)).to_i
-    if fraction > MAX
-      raise RangeError, "#{number.to_f} has too many decimal digits (at most #{MAX.digits.size})"
-    end
-
-    leading_zeros = places - fraction.digits.size
-    words = [integer_words(whole, gender), "κόμμα", *([SMALL[0]] * leading_zeros), integer_words(fraction, gender)]
-    words.unshift("μείον") if number.negative?
-    words.join(" ")
+    convert_decimal(whole, fraction.to_s.rjust(places, "0"), negative: number.negative?, gender: gender)
   end
 
   # Number of decimal places in the expansion of +number+, which is finite

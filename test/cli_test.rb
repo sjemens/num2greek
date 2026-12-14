@@ -36,8 +36,15 @@ class CLITest < Minitest::Test
     assert_equal [0, "μία κόμμα τρεις\n", ""], run_cli("-g", "feminine", "1,3")
   end
 
-  def test_trailing_zeros_in_fraction_are_dropped
-    assert_equal [0, "ένα κόμμα πέντε\nένα\n", ""], run_cli("1,50", "1,000")
+  def test_fraction_digits_are_read_as_written
+    assert_equal [0, "ένα κόμμα πενήντα\nένα κόμμα μηδέν μηδέν μηδέν\nμηδέν κόμμα μηδέν πενήντα\nμείον μηδέν κόμμα πέντε\n", ""],
+                 run_cli("1,50", "1,000", "0,050", "-0,5")
+  end
+
+  def test_too_many_decimal_digits
+    status, _, err = run_cli("0,1234567890123456")
+    assert_equal 1, status
+    assert_match "too many decimal digits", err
   end
 
   def test_malformed_numbers_are_invalid
