@@ -64,7 +64,7 @@ There's no runtime dependency on Rails. The last line of `lib/num2greek.rb` requ
 ## CI and releases
 
 - `.github/workflows/ci.yml` has a `lint` job (RuboCop, on the newest Ruby) and a `test` job that runs `rake test test:rails` and `gem build` on Ruby 3.1–4.0 for pushes to `main` and pull requests. The lowest Ruby in the matrix should match `required_ruby_version` in the gemspec. Change them together. There is no `Gemfile.lock` (it's gitignored), so CI resolves gems fresh, and `railties ">= 7.1"` picks a Rails version that suits each Ruby.
-- `.github/workflows/release.yml` publishes to RubyGems.org when a `v*` tag is pushed. It fails unless the tag equals `v` + `Num2Greek::VERSION`, then runs the tests and `rubygems/release-gem` (Bundler's `rake release`, from `bundler/gem_tasks` in the Rakefile). It uses trusted publishing through the `release` environment, and has no API key. **Pushing a version tag is a release.**
+- `.github/workflows/release.yml` publishes to RubyGems.org. **Automatic publishing is disabled:** the user doesn't want to publish yet. The workflow has no `push` trigger, so pushing a `v*` tag publishes nothing. It runs only when started by hand (`workflow_dispatch`) with a tag selected. Don't re-enable the tag trigger or start the workflow unless the user asks. GitHub runs the workflow file from the tagged commit, so a tag on an older commit that still has the trigger would publish. The workflow fails unless the tag equals `v` + `Num2Greek::VERSION`, then runs the tests and `rubygems/release-gem` (Bundler's `rake release`, from `bundler/gem_tasks` in the Rakefile). It uses trusted publishing through the `release` environment, and has no API key.
 - `.github/dependabot.yml` checks actions and gems weekly.
 
 ## Style

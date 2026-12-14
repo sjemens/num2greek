@@ -1,11 +1,19 @@
 name: Release
 
-# Pushing a tag such as v0.4.0 publishes that version to RubyGems.org.
+# Publishes a tagged version to RubyGems.org.
+#
+# Publishing is DISABLED for now: pushing a tag does not start this workflow.
+# It runs only when started by hand from the Actions tab with a v* tag
+# selected (from a branch, the tag check below fails). To publish on every
+# tag push again, add back:
+#
+#   push:
+#     tags: ["v*"]
+#
 # Requires a trusted publisher for this repository and workflow on
 # rubygems.org (gem settings → Trusted publishers); no API key is stored here.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
