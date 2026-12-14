@@ -7,6 +7,7 @@ Gem::Specification.new do |spec|
   spec.version = Num2Greek::VERSION
   spec.summary = "Convert numbers to Modern Greek words"
   spec.license = "MIT"
+  spec.homepage = "https://github.com/sjemens/num2greek"
   spec.authors = ["Asterios Dimitriou"]
   spec.email = ["asterios@pci.gr"]
   spec.required_ruby_version = ">= 3.1"
