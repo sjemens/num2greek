@@ -18,7 +18,7 @@ jobs:
       contents: write # bundler's release task pushes the tag
       id-token: write # trusted publishing
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: ruby/setup-ruby@v1
