@@ -1,0 +1,38 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+`num2greek` is a Ruby gem with no runtime dependencies. It converts integers to Modern Greek number words. The public API is a single method:
+
+```ruby
+Num2Greek.convert(number, gender: :neuter)  # :neuter | :masculine | :feminine
+```
+
+It supports |n| ≤ 10^15 − 1 (`Num2Greek::MAX`). Negative numbers get the prefix `μείον`. A non-Integer or an unknown gender raises `ArgumentError`, and a number out of range raises `RangeError`.
+
+## Commands
+
+```sh
+bundle install
+bundle exec rake                                                    # run all tests (default task)
+bundle exec ruby -Itest test/num2greek_test.rb -n test_gender       # run one test
+bundle exec ruby -Itest test/num2greek_test.rb -n /thousand/        # run tests matching a pattern
+```
+
+Tests use Minitest. A good way to check a change is to add `assert_greek "expected words", number` cases to `test/num2greek_test.rb`.
+
+## How the conversion works (`lib/num2greek.rb`)
+
+- `convert` splits the number into groups. Trillions, billions and millions come from `SCALES`, then thousands, then a final group below 1000. Each group is rendered by `below_thousand(n, gender)`.
+- **Grammatical gender drives most of the logic.** Each group's multiplier agrees with the noun that follows it:
+  - The scale nouns εκατομμύριο, δισεκατομμύριο and τρισεκατομμύριο are neuter, so their multipliers are always neuter (`τρία εκατομμύρια`).
+  - χιλιάδες is feminine, so the thousands multiplier is always feminine (`τρεις χιλιάδες`, `τριακόσιες χιλιάδες`, `είκοσι μία χιλιάδες`).
+  - The `gender:` option only affects the last group below 1000 and a bare 1000 (`χίλια`, `χίλιοι`, `χίλιες`).
+- Below 20, only 1, 3, 4, 13 and 14 change with gender (`GENDER_FORMS`). Hundreds from 200 to 900 and χίλι- are stored as stems, and `ENDINGS` adds `-α`, `-οι` or `-ες`.
+- 100 is `εκατό` on its own and `εκατόν` when more follows. It does not change with gender.
+
+## Spelling conventions
+
+The library uses the standard forms `επτά`, `οκτώ`, `εννέα`, `δεκαεννέα` and `εννιακόσια`, not the colloquial `εφτά`, `οχτώ` or `εννιά`. Keep accents exact: the one-syllable `τρεις` has no accent, but `δεκατρείς` does. Source files contain Greek text, so keep the `# frozen_string_literal: true` header and UTF-8 encoding.
