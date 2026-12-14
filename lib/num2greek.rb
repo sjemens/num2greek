@@ -54,21 +54,30 @@ module Num2Greek
   def convert(number, gender: :neuter)
     raise ArgumentError, "unknown gender #{gender.inspect}" unless GENDERS.include?(gender)
 
-    case number
-    when Integer
-      integer_words(number, gender)
-    when Float
-      raise ArgumentError, "#{number} is not a finite number" unless number.finite?
+    number.is_a?(Integer) ? integer_words(number, gender) : decimal_words(exact(number), gender)
+  end
 
-      # Float#to_s gives the shortest decimal that round-trips, not the binary value.
-      decimal_words(Rational(number.to_s), gender)
-    when Numeric
-      raise ArgumentError, "#{number} is not a real number" unless number.real?
+  # Reads an amount of money in euros, always with two-digit cents:
+  #
+  #   Num2Greek.convert_money(1)     # => "ένα ευρώ"
+  #   Num2Greek.convert_money(2.5)   # => "δύο ευρώ και πενήντα λεπτά"
+  #   Num2Greek.convert_money(0.01)  # => "ένα λεπτό"
+  #
+  # Zero euros are left out when there are cents, and zero cents are left out
+  # entirely. Both nouns are neuter, so the words are always neuter.
+  # Amounts with fractions of a cent raise ArgumentError rather than being
+  # rounded.
+  def convert_money(amount)
+    cents = exact(amount) * 100
+    raise ArgumentError, "#{amount} has fractions of a cent" unless cents.denominator == 1
 
-      decimal_words(number.to_r, gender)
-    else
-      raise ArgumentError, "expected a number, got #{number.class}"
-    end
+    euros, cents = cents.to_i.abs.divmod(100)
+    parts = []
+    parts << "#{integer_words(euros, :neuter)} ευρώ" if euros.positive? || cents.zero?
+    parts << "#{integer_words(cents, :neuter)} #{cents == 1 ? "λεπτό" : "λεπτά"}" if cents.positive?
+
+    words = parts.join(" και ")
+    amount.negative? ? "μείον #{words}" : words
   end
 
   # Reads a decimal from its written parts, keeping every fractional digit,
@@ -98,6 +107,25 @@ module Num2Greek
     words = [integer_words(whole, gender), "κόμμα", *([SMALL[0]] * leading_zeros), integer_words(fraction, gender)]
     words.unshift("μείον") if negative
     words.join(" ")
+  end
+
+  # Converts any real number to an exact Rational.
+  def exact(number)
+    case number
+    when Integer
+      Rational(number)
+    when Float
+      raise ArgumentError, "#{number} is not a finite number" unless number.finite?
+
+      # Float#to_s gives the shortest decimal that round-trips, not the binary value.
+      Rational(number.to_s)
+    when Numeric
+      raise ArgumentError, "#{number} is not a real number" unless number.real?
+
+      number.to_r
+    else
+      raise ArgumentError, "expected a number, got #{number.class}"
+    end
   end
 
   def decimal_words(number, gender)
@@ -180,5 +208,5 @@ module Num2Greek
     GENDER_FORMS[gender].fetch(number) { SMALL[number] }
   end
 
-  private_class_method :integer_words, :decimal_words, :decimal_places, :below_thousand, :small
+  private_class_method :exact, :integer_words, :decimal_words, :decimal_places, :below_thousand, :small
 end

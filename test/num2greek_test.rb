@@ -99,6 +99,30 @@ class Num2GreekTest < Minitest::Test
     assert_raises(RangeError) { Num2Greek.convert(1e15) }
   end
 
+  def test_money
+    assert_equal "ένα ευρώ", Num2Greek.convert_money(1)
+    assert_equal "δύο ευρώ και πενήντα λεπτά", Num2Greek.convert_money(2.5)
+    assert_equal "δύο ευρώ και πέντε λεπτά", Num2Greek.convert_money(2.05)
+    assert_equal "τρία ευρώ", Num2Greek.convert_money(3.0)
+    assert_equal "ένα ευρώ και ένα λεπτό", Num2Greek.convert_money(1.01)
+    assert_equal "ενενήντα εννέα λεπτά", Num2Greek.convert_money(0.99)
+    assert_equal "μηδέν ευρώ", Num2Greek.convert_money(0)
+    assert_equal "είκοσι ένα ευρώ και είκοσι ένα λεπτά", Num2Greek.convert_money(21.21)
+    assert_equal "δύο χιλιάδες τριακόσια ευρώ", Num2Greek.convert_money(2300)
+    assert_equal "ένα εκατομμύριο ευρώ", Num2Greek.convert_money(1_000_000)
+    assert_equal "μείον πενήντα λεπτά", Num2Greek.convert_money(-0.5)
+    assert_equal "δώδεκα ευρώ και πενήντα λεπτά", Num2Greek.convert_money(BigDecimal("12.50"))
+    assert_equal "εβδομήντα πέντε λεπτά", Num2Greek.convert_money(Rational(3, 4))
+  end
+
+  def test_invalid_money
+    assert_raises(ArgumentError) { Num2Greek.convert_money(1.005) }
+    assert_raises(ArgumentError) { Num2Greek.convert_money(0.1 + 0.2) }
+    assert_raises(ArgumentError) { Num2Greek.convert_money(Rational(1, 3)) }
+    assert_raises(ArgumentError) { Num2Greek.convert_money("1") }
+    assert_raises(RangeError) { Num2Greek.convert_money(10**15) }
+  end
+
   def test_negative
     assert_greek "μείον πέντε", -5
   end

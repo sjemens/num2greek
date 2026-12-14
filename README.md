@@ -12,9 +12,13 @@ Num2Greek.convert(-5)                        # => "μείον πέντε"
 Num2Greek.convert(3.05)                      # => "τρία κόμμα μηδέν πέντε"
 Num2Greek.convert(Rational(1, 4))            # => "μηδέν κόμμα είκοσι πέντε"
 Num2Greek.convert_decimal(1, "50")           # => "ένα κόμμα πενήντα"
+Num2Greek.convert_money(2.5)                 # => "δύο ευρώ και πενήντα λεπτά"
+Num2Greek.convert_money(0.01)                # => "ένα λεπτό"
 ```
 
 Supports |n| ≤ 999,999,999,999,999 and up to 15 significant decimal digits. Decimals are accepted as Float, Rational or BigDecimal, and must have a finite decimal expansion (`Rational(1, 3)` raises `ArgumentError`). A number has no written form, so `convert(1.50)` reads as `1.5`. To keep the digits as written, trailing zeros included, pass the integer part and the fraction digits to `convert_decimal` (it also takes `negative:` and `gender:`). `gender:` is `:neuter` (default), `:masculine` or `:feminine`.
+
+`convert_money` reads amounts in euros with two-digit cents. It leaves out zero euros when there are cents, and zero cents entirely. Fractions of a cent raise `ArgumentError` rather than being rounded.
 
 ## Command line
 
