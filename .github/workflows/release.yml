@@ -1,0 +1,37 @@
+name: Release
+
+# Pushing a tag such as v0.4.0 publishes that version to RubyGems.org.
+# Requires a trusted publisher for this repository and workflow on
+# rubygems.org (gem settings → Trusted publishers); no API key is stored here.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write # bundler's release task pushes the tag
+      id-token: write # trusted publishing
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ruby
+          bundler-cache: true
+      - name: Check the tag matches the gem version
+        run: |
+          version=$(ruby -Ilib -rnum2greek/version -e 'print Num2Greek::VERSION')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match gem version $version (expected v$version)"
+            exit 1
+          fi
+      - name: Run tests
+        run: bundle exec rake
+      - uses: rubygems/release-gem@v1

@@ -60,6 +60,12 @@ There's no runtime dependency on Rails. The last line of `lib/num2greek.rb` requ
 
 `test/rails/railtie_test.rb` boots a minimal Rails app, so the `test:rails` task runs it in a separate process: the app's boot changes `default_notation` for the whole process. The `test` task deliberately matches only `test/*_test.rb`.
 
+## CI and releases
+
+- `.github/workflows/ci.yml` runs `bundle exec rake` and `gem build` on Ruby 3.1–4.0 for pushes to `main` and pull requests. The lowest Ruby in the matrix should match `required_ruby_version` in the gemspec. Change them together. There is no `Gemfile.lock` (it's gitignored), so CI resolves gems fresh, and `railties ">= 7.1"` picks a Rails version that suits each Ruby.
+- `.github/workflows/release.yml` publishes to RubyGems.org when a `v*` tag is pushed. It fails unless the tag equals `v` + `Num2Greek::VERSION`, then runs the tests and `rubygems/release-gem` (Bundler's `rake release`, from `bundler/gem_tasks` in the Rakefile). It uses trusted publishing through the `release` environment, and has no API key. **Pushing a version tag is a release.**
+- `.github/dependabot.yml` checks actions and gems weekly.
+
 ## Documentation
 
 `README.md` (English) and `README.el.md` (Greek) are translations of each other. Change both together, and keep their code blocks identical.
