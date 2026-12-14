@@ -20,7 +20,8 @@ It accepts Integers, plus Floats, Rationals and BigDecimals that have a finite d
 
 ```sh
 bundle install
-bundle exec rake                                                    # run all tests (default task: test + test:rails)
+bundle exec rake                                                    # tests and RuboCop (default task: test, test:rails, rubocop)
+bundle exec rubocop -a                                              # lint and apply safe fixes
 bundle exec rake test                                               # library, CLI and helper tests only
 bundle exec rake test:rails                                         # Rails integration tests only
 bundle exec ruby -Itest test/num2greek_test.rb -n test_gender       # run one test
@@ -62,9 +63,13 @@ There's no runtime dependency on Rails. The last line of `lib/num2greek.rb` requ
 
 ## CI and releases
 
-- `.github/workflows/ci.yml` runs `bundle exec rake` and `gem build` on Ruby 3.1–4.0 for pushes to `main` and pull requests. The lowest Ruby in the matrix should match `required_ruby_version` in the gemspec. Change them together. There is no `Gemfile.lock` (it's gitignored), so CI resolves gems fresh, and `railties ">= 7.1"` picks a Rails version that suits each Ruby.
+- `.github/workflows/ci.yml` has a `lint` job (RuboCop, on the newest Ruby) and a `test` job that runs `rake test test:rails` and `gem build` on Ruby 3.1–4.0 for pushes to `main` and pull requests. The lowest Ruby in the matrix should match `required_ruby_version` in the gemspec. Change them together. There is no `Gemfile.lock` (it's gitignored), so CI resolves gems fresh, and `railties ">= 7.1"` picks a Rails version that suits each Ruby.
 - `.github/workflows/release.yml` publishes to RubyGems.org when a `v*` tag is pushed. It fails unless the tag equals `v` + `Num2Greek::VERSION`, then runs the tests and `rubygems/release-gem` (Bundler's `rake release`, from `bundler/gem_tasks` in the Rakefile). It uses trusted publishing through the `release` environment, and has no API key. **Pushing a version tag is a release.**
 - `.github/dependabot.yml` checks actions and gems weekly.
+
+## Style
+
+RuboCop is configured in `.rubocop.yml`. Strings use double quotes. `TargetRubyVersion` matches the gemspec's `required_ruby_version`. The Metrics limits are raised just above the current largest methods, and test files are exempt from the size limits. Don't raise a limit to fit new code without a reason. If a test expects several lines of command output, write them as a `<<~OUT` heredoc.
 
 ## Documentation
 

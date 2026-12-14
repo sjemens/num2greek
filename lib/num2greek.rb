@@ -84,7 +84,8 @@ module Num2Greek
   # threads.
   def default_notation=(setting)
     unless setting.nil? || NOTATIONS.include?(setting) || setting.respond_to?(:call)
-      raise ArgumentError, "default notation must be one of #{NOTATIONS.inspect}, a callable or nil, got #{setting.inspect}"
+      raise ArgumentError,
+            "default notation must be one of #{NOTATIONS.inspect}, a callable or nil, got #{setting.inspect}"
     end
 
     @default_notation = setting
@@ -295,7 +296,8 @@ module Num2Greek
     GENDER_FORMS[gender].fetch(number) { SMALL[number] }
   end
 
-  private_class_method :exact, :parse_written, :written_value, :integer_words, :decimal_words, :decimal_places, :below_thousand, :small
+  private_class_method :exact, :parse_written, :written_value, :integer_words, :decimal_words, :decimal_places,
+                       :below_thousand, :small
 end
 
 # Rails loads gems after Rails itself (Bundler.require in config/application.rb),

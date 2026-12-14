@@ -46,7 +46,12 @@ module Num2Greek
     private
 
     def print_words(arg)
-      @stdout.puts(@money ? Num2Greek.convert_money(arg, notation: @notation) : Num2Greek.convert(arg, gender: @gender, notation: @notation))
+      words = if @money
+                Num2Greek.convert_money(arg, notation: @notation)
+              else
+                Num2Greek.convert(arg, gender: @gender, notation: @notation)
+              end
+      @stdout.puts words
       true
     rescue ArgumentError, RangeError => e
       @stderr.puts "num2greek: #{e.message}"

@@ -2,6 +2,9 @@
 
 require "bundler/gem_tasks" # build, install and release (used by the release workflow)
 require "rake/testtask"
+require "rubocop/rake_task"
+
+RuboCop::RakeTask.new
 
 Rake::TestTask.new(:test) do |t|
   t.libs << "lib" << "test"
@@ -16,4 +19,4 @@ namespace :test do
   end
 end
 
-task default: %i[test test:rails]
+task default: %i[test test:rails rubocop]

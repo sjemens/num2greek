@@ -135,8 +135,10 @@ class Num2GreekTest < Minitest::Test
   def test_string_uses_locale_by_default
     original = ENV.to_h.slice("LC_ALL", "LC_NUMERIC", "LANG")
     ENV.update("LC_ALL" => nil, "LC_NUMERIC" => nil, "LANG" => "el_GR.UTF-8")
+
     assert_greek "χίλια", "1.000"
     ENV["LANG"] = "C"
+
     assert_greek "ένα κόμμα μηδέν μηδέν μηδέν", "1.000"
   ensure
     ENV.update({ "LC_ALL" => nil, "LC_NUMERIC" => nil, "LANG" => nil }.merge(original))
@@ -169,6 +171,7 @@ class Num2GreekTest < Minitest::Test
     with_default_notation(-> { current }) do
       assert_greek "ένα κόμμα πέντε", "1.5"
       current = :greek
+
       assert_greek "ένα κόμμα πέντε", "1,5"
     end
   end
@@ -238,7 +241,12 @@ class Num2GreekTest < Minitest::Test
     assert_raises(ArgumentError) { Num2Greek.convert(:one) }
     assert_raises(ArgumentError) { Num2Greek.convert(1, gender: :plural) }
     assert_raises(RangeError) { Num2Greek.convert(10**15) }
-    assert_equal "εννιακόσια ενενήντα εννέα τρισεκατομμύρια εννιακόσια ενενήντα εννέα δισεκατομμύρια εννιακόσια ενενήντα εννέα εκατομμύρια εννιακόσιες ενενήντα εννέα χιλιάδες εννιακόσια ενενήντα εννέα",
-                 Num2Greek.convert(Num2Greek::MAX)
+    assert_equal [
+      "εννιακόσια ενενήντα εννέα τρισεκατομμύρια",
+      "εννιακόσια ενενήντα εννέα δισεκατομμύρια",
+      "εννιακόσια ενενήντα εννέα εκατομμύρια",
+      "εννιακόσιες ενενήντα εννέα χιλιάδες",
+      "εννιακόσια ενενήντα εννέα"
+    ].join(" "), Num2Greek.convert(Num2Greek::MAX)
   end
 end

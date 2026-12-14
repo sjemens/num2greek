@@ -26,9 +26,11 @@ class RailtieTest < Minitest::Test
 
   def test_text_follows_i18n_locale_not_environment
     ENV["LANG"] = "el_GR.UTF-8"
+
     assert_equal "ένα κόμμα διακόσια τριάντα τέσσερα", I18n.with_locale(:en) { Num2Greek.convert("1.234") }
 
     ENV["LANG"] = "C"
+
     assert_equal "χίλια διακόσια τριάντα τέσσερα", I18n.with_locale(:el) { Num2Greek.convert("1.234") }
     assert_equal "ένα κόμμα πέντε", I18n.with_locale(:el) { Num2Greek.convert("1,5") }
     assert_equal "δύο ευρώ και πενήντα λεπτά", I18n.with_locale(:el) { Num2Greek.convert_money("2,50") }
@@ -38,6 +40,7 @@ class RailtieTest < Minitest::Test
     results = %i[el en].map do |locale|
       Thread.new { I18n.with_locale(locale) { Num2Greek.convert("1.000") } }
     end.map(&:value)
+
     assert_equal ["χίλια", "ένα κόμμα μηδέν μηδέν μηδέν"], results
   end
 
@@ -48,10 +51,11 @@ class RailtieTest < Minitest::Test
   def test_view_helpers
     html = I18n.with_locale(:el) do
       ActionController::Base.render(
-        inline: "<p><%= number_to_greek_words('1.234') %> | <%= number_to_greek_money(BigDecimal('2.5')) %>" \
-                " | <%= number_to_greek_words(nil).inspect %></p>"
+        inline: "<p><%= number_to_greek_words('1.234') %> | <%= number_to_greek_money(BigDecimal('2.5')) %> " \
+                "| <%= number_to_greek_words(nil).inspect %></p>"
       )
     end
+
     assert_equal "<p>χίλια διακόσια τριάντα τέσσερα | δύο ευρώ και πενήντα λεπτά | nil</p>", html
   end
 end

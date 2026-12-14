@@ -1,0 +1,54 @@
+plugins:
+  - rubocop-minitest
+  - rubocop-rake
+
+AllCops:
+  # Match required_ruby_version in the gemspec.
+  TargetRubyVersion: 3.1
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - pkg/**/*
+    - vendor/**/*
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+
+# The conversion methods follow the structure of the Greek number system;
+# splitting them up to meet the default limits would scatter the grammar.
+# These limits sit just above the current largest methods, so growth still shows.
+Metrics/AbcSize:
+  Max: 30
+  Exclude:
+    - test/**/* # tests are tables of examples
+
+Metrics/CyclomaticComplexity:
+  Max: 10
+
+Metrics/PerceivedComplexity:
+  Max: 11
+
+Metrics/MethodLength:
+  Max: 20
+  AllowedMethods:
+    - parser # OptionParser definitions read best as one block
+  Exclude:
+    - test/**/*
+
+Metrics/BlockLength:
+  AllowedMethods:
+    - new # OptionParser.new
+
+Metrics/ModuleLength:
+  Max: 200
+
+Metrics/ClassLength:
+  Exclude:
+    - test/**/*
+
+# Table-style tests check many examples of one rule in one test.
+Minitest/MultipleAssertions:
+  Enabled: false
