@@ -5,10 +5,13 @@ require "num2greek/cli"
 require "stringio"
 
 class CLITest < Minitest::Test
-  def run_cli(*argv, input: "")
+  GREEK = { "LANG" => "el_GR.UTF-8" }.freeze
+
+  # Defaults to a Greek locale; most tests below are written in Greek notation.
+  def run_cli(*argv, input: "", env: GREEK)
     stdout = StringIO.new
     stderr = StringIO.new
-    status = Num2Greek::CLI.start(argv, stdin: StringIO.new(input), stdout: stdout, stderr: stderr)
+    status = Num2Greek::CLI.start(argv, stdin: StringIO.new(input), stdout: stdout, stderr: stderr, env: env)
     [status, stdout.string, stderr.string]
   end
 
@@ -76,6 +79,37 @@ class CLITest < Minitest::Test
     assert_equal 2, status
     assert_empty out
     assert_match "--gender cannot be used with --money", err
+  end
+
+  def test_c_locale_uses_c_notation
+    c = { "LANG" => "C.UTF-8" }
+    assert_equal [0, "ένα κόμμα διακόσια τριάντα τέσσερα\nμείον μηδέν κόμμα πενήντα\n", ""],
+                 run_cli("1.234", "-0.50", env: c)
+    assert_equal [0, "δύο ευρώ και πενήντα λεπτά\n", ""], run_cli("-m", "2.5", env: c)
+
+    status, out, err = run_cli("1,5", "1.000.000", env: c)
+    assert_equal 1, status
+    assert_empty out
+    assert_equal 2, err.lines.count { |line| line.include?("(c notation)") }
+  end
+
+  def test_no_locale_uses_c_notation
+    assert_equal [0, "ένα κόμμα πέντε\n", ""], run_cli("1.5", env: {})
+  end
+
+  def test_lc_numeric_overrides_lang
+    assert_equal [0, "ένα κόμμα πέντε\n", ""], run_cli("1.5", env: { "LANG" => "el_GR.UTF-8", "LC_NUMERIC" => "C" })
+  end
+
+  def test_notation_option_overrides_locale
+    assert_equal [0, "ένα κόμμα διακόσια τριάντα τέσσερα\n", ""], run_cli("-n", "c", "1.234")
+    assert_equal [0, "χίλια διακόσια τριάντα τέσσερα\n", ""], run_cli("--notation=greek", "1.234", env: {})
+  end
+
+  def test_bad_notation
+    status, _, err = run_cli("-n", "en", "1")
+    assert_equal 2, status
+    assert_match "invalid argument", err
   end
 
   def test_numbers_from_stdin

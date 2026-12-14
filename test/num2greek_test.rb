@@ -99,6 +99,60 @@ class Num2GreekTest < Minitest::Test
     assert_raises(RangeError) { Num2Greek.convert(1e15) }
   end
 
+  def test_strings_in_c_notation
+    assert_greek "ένα κόμμα διακόσια τριάντα τέσσερα", "1.234", notation: :c
+    assert_greek "ένα κόμμα πενήντα", "1.50", notation: :c
+    assert_greek "μείον μηδέν κόμμα μηδέν πέντε", "-0.05", notation: :c
+    assert_greek "χίλια", "1_000", notation: :c
+    assert_greek "μία", "+1", notation: :c, gender: :feminine
+    %w[1,5 1.000.000 1.000,5 .5 1. 1_ abc].each do |text|
+      assert_raises(ArgumentError, text) { Num2Greek.convert(text, notation: :c) }
+    end
+  end
+
+  def test_strings_in_greek_notation
+    assert_greek "χίλια διακόσια τριάντα τέσσερα", "1.234", notation: :greek
+    assert_greek "ένα κόμμα πενήντα", "1,50", notation: :greek
+    assert_greek "ένα εκατομμύριο κόμμα πέντε", "1.000.000,5", notation: :greek
+    %w[1.5 1.0000 1,5,5 1,5.000 1.000_000].each do |text|
+      assert_raises(ArgumentError, text) { Num2Greek.convert(text, notation: :greek) }
+    end
+  end
+
+  def test_notation_does_not_affect_numbers
+    assert_greek "ένα κόμμα διακόσια τριάντα τέσσερα", 1.234, notation: :greek
+  end
+
+  def test_notation_from_locale
+    assert_equal :greek, Num2Greek.notation_from_locale({ "LANG" => "el_GR.UTF-8" })
+    assert_equal :greek, Num2Greek.notation_from_locale({ "LC_ALL" => "el_CY.UTF-8", "LANG" => "C" })
+    assert_equal :c, Num2Greek.notation_from_locale({ "LC_NUMERIC" => "C", "LANG" => "el_GR.UTF-8" })
+    assert_equal :c, Num2Greek.notation_from_locale({ "LANG" => "en_US.UTF-8" })
+    assert_equal :c, Num2Greek.notation_from_locale({ "LC_ALL" => "", "LANG" => "C" })
+    assert_equal :c, Num2Greek.notation_from_locale({})
+  end
+
+  def test_string_uses_locale_by_default
+    original = ENV.to_h.slice("LC_ALL", "LC_NUMERIC", "LANG")
+    ENV.update("LC_ALL" => nil, "LC_NUMERIC" => nil, "LANG" => "el_GR.UTF-8")
+    assert_greek "χίλια", "1.000"
+    ENV["LANG"] = "C"
+    assert_greek "ένα κόμμα μηδέν μηδέν μηδέν", "1.000"
+  ensure
+    ENV.update({ "LC_ALL" => nil, "LC_NUMERIC" => nil, "LANG" => nil }.merge(original))
+  end
+
+  def test_unknown_notation
+    assert_raises(ArgumentError) { Num2Greek.convert("1", notation: :en) }
+  end
+
+  def test_money_strings
+    assert_equal "δύο ευρώ και πενήντα λεπτά", Num2Greek.convert_money("2.5", notation: :c)
+    assert_equal "χίλια διακόσια ευρώ και πέντε λεπτά", Num2Greek.convert_money("1.200,05", notation: :greek)
+    assert_equal "μείον ένα λεπτό", Num2Greek.convert_money("-0.01", notation: :c)
+    assert_raises(ArgumentError) { Num2Greek.convert_money("1.005", notation: :c) }
+  end
+
   def test_money
     assert_equal "ένα ευρώ", Num2Greek.convert_money(1)
     assert_equal "δύο ευρώ και πενήντα λεπτά", Num2Greek.convert_money(2.5)
@@ -119,7 +173,7 @@ class Num2GreekTest < Minitest::Test
     assert_raises(ArgumentError) { Num2Greek.convert_money(1.005) }
     assert_raises(ArgumentError) { Num2Greek.convert_money(0.1 + 0.2) }
     assert_raises(ArgumentError) { Num2Greek.convert_money(Rational(1, 3)) }
-    assert_raises(ArgumentError) { Num2Greek.convert_money("1") }
+    assert_raises(ArgumentError) { Num2Greek.convert_money(:one) }
     assert_raises(RangeError) { Num2Greek.convert_money(10**15) }
   end
 
@@ -128,7 +182,7 @@ class Num2GreekTest < Minitest::Test
   end
 
   def test_invalid_input
-    assert_raises(ArgumentError) { Num2Greek.convert("1") }
+    assert_raises(ArgumentError) { Num2Greek.convert(:one) }
     assert_raises(ArgumentError) { Num2Greek.convert(1, gender: :plural) }
     assert_raises(RangeError) { Num2Greek.convert(10**15) }
     assert_equal "εννιακόσια ενενήντα εννέα τρισεκατομμύρια εννιακόσια ενενήντα εννέα δισεκατομμύρια εννιακόσια ενενήντα εννέα εκατομμύρια εννιακόσιες ενενήντα εννέα χιλιάδες εννιακόσια ενενήντα εννέα",

@@ -9,19 +9,19 @@ module Num2Greek
   # Prints one line of Greek words per number. Numbers come from the
   # arguments, or one or more per line from standard input when there are none.
   class CLI
-    # Plain digits (optionally with underscores), or digits grouped in threes
-    # with the Greek thousands separator, a period: 1.000.000. A Greek decimal
-    # comma and fractional digits may follow: 1.234,56
-    NUMBER = /\A[+-]?(?:\d[\d_]*|\d{1,3}(?:\.\d{3})+)(?:,\d+)?\z/
+    # Anything that starts like a number, in either notation. It only keeps
+    # numbers such as -5 away from OptionParser; the library validates them.
+    NUMBER_LIKE = /\A[+-]?\d[\d.,_]*\z/
 
-    def self.start(argv = ARGV, stdin: $stdin, stdout: $stdout, stderr: $stderr)
-      new(stdin: stdin, stdout: stdout, stderr: stderr).run(argv)
+    def self.start(argv = ARGV, stdin: $stdin, stdout: $stdout, stderr: $stderr, env: ENV)
+      new(stdin: stdin, stdout: stdout, stderr: stderr, env: env).run(argv)
     end
 
-    def initialize(stdin:, stdout:, stderr:)
+    def initialize(stdin:, stdout:, stderr:, env:)
       @stdin = stdin
       @stdout = stdout
       @stderr = stderr
+      @notation = Num2Greek.notation_from_locale(env)
       @gender = :neuter
       @gender_given = false
       @money = false
@@ -30,7 +30,7 @@ module Num2Greek
     # Returns the exit status: 0 on success, 1 if any number failed, 2 on bad options.
     def run(argv)
       # OptionParser would read negative numbers such as -5 as options.
-      numbers, options = argv.partition { |arg| arg.match?(NUMBER) }
+      numbers, options = argv.partition { |arg| arg.match?(NUMBER_LIKE) }
       numbers.concat(parser.parse(options))
       # Money words are always neuter, so a gender would be silently ignored.
       raise OptionParser::ParseError, "--gender cannot be used with --money" if @money && @gender_given
@@ -46,45 +46,31 @@ module Num2Greek
     private
 
     def print_words(arg)
-      raise ArgumentError, "invalid number: #{arg}" unless arg.match?(NUMBER)
-
-      @stdout.puts words(arg)
+      @stdout.puts(@money ? Num2Greek.convert_money(arg, notation: @notation) : Num2Greek.convert(arg, gender: @gender, notation: @notation))
       true
     rescue ArgumentError, RangeError => e
       @stderr.puts "num2greek: #{e.message}"
       false
     end
 
-    # Decimals keep their fractional digits as written, so 1,50 reads πενήντα.
-    def words(arg)
-      whole, fraction = arg.delete(".").split(",")
-      return money_words(arg, Rational("#{whole}.#{fraction || 0}")) if @money
-      return Num2Greek.convert(Integer(whole, 10), gender: @gender) unless fraction
-
-      Num2Greek.convert_decimal(Integer(whole, 10).abs, fraction, negative: whole.start_with?("-"), gender: @gender)
-    end
-
-    def money_words(arg, amount)
-      Num2Greek.convert_money(amount)
-    rescue ArgumentError
-      # The library reports the Rational (201/200); show the input as typed.
-      raise ArgumentError, "#{arg} has fractions of a cent"
-    end
-
     def parser
       @parser ||= OptionParser.new do |opts|
-        opts.banner = "Usage: num2greek [-g GENDER | -m] [NUMBER...]"
+        opts.banner = "Usage: num2greek [-n NOTATION] [-g GENDER | -m] [NUMBER...]"
         opts.separator ""
         opts.separator "Reads numbers from standard input when none are given."
-        opts.separator "Numbers use Greek notation: periods group thousands and a comma"
-        opts.separator "marks decimals, as in 1.234,56"
+        opts.separator "Digits after the decimal mark are read as written, trailing zeros included."
         opts.separator ""
+        opts.on("-n", "--notation NOTATION", Num2Greek::NOTATIONS,
+                "c: 1234.5, greek: 1.234,5 (default: greek in a Greek",
+                "locale (LC_ALL, LC_NUMERIC, LANG), otherwise c; now #{@notation})") do |n|
+          @notation = n
+        end
         opts.on("-g", "--gender GENDER", Num2Greek::GENDERS,
                 "neuter (default), masculine or feminine") do |g|
           @gender = g
           @gender_given = true
         end
-        opts.on("-m", "--money", "Read numbers as euros and cents: 2,5 => δύο ευρώ και πενήντα λεπτά") do
+        opts.on("-m", "--money", "Read numbers as euros and cents: 2.5 => δύο ευρώ και πενήντα λεπτά") do
           @money = true
         end
         opts.on("-v", "--version", "Print the version") do

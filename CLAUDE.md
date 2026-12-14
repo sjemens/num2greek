@@ -4,13 +4,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-`num2greek` is a Ruby gem with no runtime dependencies. It converts integers to Modern Greek number words. The public API is a single method:
+`num2greek` is a Ruby gem with no runtime dependencies. It converts numbers to Modern Greek words. The public API:
 
 ```ruby
-Num2Greek.convert(number, gender: :neuter)  # :neuter | :masculine | :feminine
+Num2Greek.convert(number, gender: :neuter, notation: nil)   # gender: :neuter | :masculine | :feminine
+Num2Greek.convert_money(amount, notation: nil)               # euros and cents
+Num2Greek.convert_decimal(whole, "fraction digits", negative: false, gender: :neuter)
+Num2Greek.notation_from_locale(env = ENV)                    # => :c | :greek
 ```
 
-It accepts Integers, plus Floats, Rationals and BigDecimals that have a finite decimal expansion. It supports |n| ≤ 10^15 − 1 (`Num2Greek::MAX`), with at most 15 significant digits after the decimal point. Negative numbers get the prefix `μείον`. A non-number, a non-terminating fraction, NaN or Infinity, or an unknown gender raises `ArgumentError`. A number out of range raises `RangeError`.
+It accepts Integers, plus Floats, Rationals and BigDecimals that have a finite decimal expansion, plus Strings. It supports |n| ≤ 10^15 − 1 (`Num2Greek::MAX`), with at most 15 significant digits after the decimal point. Negative numbers get the prefix `μείον`. A non-number, text that doesn't match the notation, a non-terminating fraction, NaN or Infinity, or an unknown gender raises `ArgumentError`. A number out of range raises `RangeError`.
 
 ## Commands
 
@@ -38,11 +41,12 @@ Tests use Minitest. `bigdecimal` is in the Gemfile only because the tests use it
   - `convert` turns every non-Integer into an exact `Rational`, then the private `decimal_words` derives the minimal digit string and calls `convert_decimal`. A Float is converted through `Float#to_s`, so it reads as it prints (`0.1`, not its binary value). A numeric value never has trailing zeros.
 
 - **Money**: `convert_money(amount)` multiplies the exact `Rational` by 100 and splits it into euros and cents (`2.5` → `δύο ευρώ και πενήντα λεπτά`). Both ευρώ (indeclinable) and λεπτό/λεπτά are neuter, so it takes no `gender:`. It raises rather than rounds when there are fractions of a cent. Note that this includes Float noise like `0.1 + 0.2`.
-- The private `exact(number)` is the single place that validates input and converts it to an exact `Rational`. `convert` and `convert_money` both rely on it.
+- The private `exact(number)` is the single place that validates numeric input and converts it to an exact `Rational`. `convert` and `convert_money` both rely on it.
+- **Text input and notation.** Numeric arguments are always values in C notation (`1.234` is one point two three four), and `notation:` has no effect on them. Strings go through the private `parse_written`, which matches `WRITTEN[notation]` and returns `[negative, whole, fraction digits]`. `:c` means a decimal point and no thousands separator. `:greek` means periods group thousands in exact threes, and a comma marks decimals. A `notation:` of `nil` falls back to `notation_from_locale`: the first set variable of `LC_ALL`, `LC_NUMERIC`, `LANG` (POSIX order), where `el*` gives `:greek` and anything else, including no locale, gives `:c`. `convert` sends string decimals to `convert_decimal` with the digits as written (`"1.50"` → `πενήντα`). `convert_money` uses `written_value` to get an exact `Rational`, so cents are by value (`"2.5"` and `"2.50"` → `πενήντα λεπτά`). Because the default depends on the environment, tests pass an explicit `notation:` or `env:`, except `test_string_uses_locale_by_default`, which sets `ENV` and restores it.
 
 ## Command-line tool
 
-`exe/num2greek` is a thin wrapper around `Num2Greek::CLI` in `lib/num2greek/cli.rb`. `lib/num2greek.rb` does not load the CLI, so the library never pulls in `optparse`. The CLI takes its streams as arguments, and `test/cli_test.rb` tests it with `StringIO` instead of starting a process. Arguments that look like numbers are separated out before `OptionParser` runs, because it would otherwise reject `-5` as an unknown option. `CLI::NUMBER` also accepts the Greek thousands separator, a period, only in exact groups of three (`1.000.000`), and the periods are stripped before `Integer()`. A Greek decimal comma may follow (`1.234,56`). `CLI#words` sends decimals to `convert_decimal` with the digits as typed, so `1,50` reads `πενήντα` and `1,000` reads `κόμμα μηδέν μηδέν μηδέν`. They never go through a Float or a Rational. With `--money`, `CLI#words` turns the input into an exact `Rational` for `convert_money`, so cents are by value: `2,5` and `2,50` both read `πενήντα λεπτά`, and `1,500` is a valid amount. Combining `--money` with `--gender` is a usage error (exit code 2), because money words are always neuter. The gemspec's `bindir`/`executables` point at `exe/`.
+`exe/num2greek` is a thin wrapper around `Num2Greek::CLI` in `lib/num2greek/cli.rb`. `lib/num2greek.rb` does not load the CLI, so the library never pulls in `optparse`. The CLI takes its streams as arguments, and `test/cli_test.rb` tests it with `StringIO` instead of starting a process. Arguments that look like numbers are separated out before `OptionParser` runs, because it would otherwise reject `-5` as an unknown option. All parsing happens in the library: the CLI passes each argument as a String to `convert` or `convert_money` with its notation. `CLI::NUMBER_LIKE` is deliberately loose, and only decides what to keep away from `OptionParser`. `-n/--notation` overrides the default, which comes from `Num2Greek.notation_from_locale(env)`. `CLI.start` takes `env:` (default `ENV`) so tests can pick a locale, and `run_cli` in `test/cli_test.rb` defaults to a Greek one. Combining `--money` with `--gender` is a usage error (exit code 2), because money words are always neuter. The gemspec's `bindir`/`executables` point at `exe/`.
 
 ## Spelling conventions
 

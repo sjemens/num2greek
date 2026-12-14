@@ -2,10 +2,11 @@
 
 require_relative "num2greek/version"
 
-# Converts integers to Modern Greek number words.
+# Converts numbers to Modern Greek words.
 #
 #   Num2Greek.convert(1984)                    # => "χίλια εννιακόσια ογδόντα τέσσερα"
 #   Num2Greek.convert(3, gender: :feminine)    # => "τρεις"
+#   Num2Greek.convert("1.234,5", notation: :greek)  # => "χίλια διακόσια τριάντα τέσσερα κόμμα πέντε"
 module Num2Greek
   GENDERS = %i[neuter masculine feminine].freeze
   MAX = (10**15) - 1
@@ -37,7 +38,30 @@ module Num2Greek
     [10**6, "εκατομμύριο", "εκατομμύρια"]
   ].freeze
 
+  # How a number written as text is read:
+  #   :c     — like the C locale: a period marks decimals and there is no
+  #            thousands separator (1234.5)
+  #   :greek — a period groups thousands in threes and a comma marks
+  #            decimals (1.234,5)
+  # Underscores between digits (1_234) are accepted in both.
+  NOTATIONS = %i[c greek].freeze
+
+  WHOLE = /\d+(?:_\d+)*/
+  WRITTEN = {
+    c: /\A(?<sign>[+-]?)(?<whole>#{WHOLE})(?:\.(?<fraction>\d+))?\z/,
+    greek: /\A(?<sign>[+-]?)(?<whole>#{WHOLE}|\d{1,3}(?:\.\d{3})+)(?:,(?<fraction>\d+))?\z/
+  }.freeze
+
   module_function
+
+  # The notation for numbers written as text, taken from the locale the way
+  # POSIX picks LC_NUMERIC: the first of LC_ALL, LC_NUMERIC and LANG that is
+  # set. Greek locales (el_GR, el_CY, ...) give :greek; anything else,
+  # including no locale at all, gives :c.
+  def notation_from_locale(env = ENV)
+    locale = env.values_at("LC_ALL", "LC_NUMERIC", "LANG").find { |value| value && !value.empty? }
+    locale&.start_with?("el") ? :greek : :c
+  end
 
   # Returns the Greek words for +number+.
   #
@@ -47,14 +71,29 @@ module Num2Greek
   # of the fraction read as μηδέν: 3.05 => "τρία κόμμα μηδέν πέντε".
   # Floats are read as they print, so 0.1 is "μηδέν κόμμα ένα".
   #
+  # +number+ may also be a String, read in +notation+ (:c or :greek; by
+  # default, the one #notation_from_locale picks). Text keeps its fractional
+  # digits as written, so "1.50" in :c reads "ένα κόμμα πενήντα".
+  # +notation+ has no effect on numeric arguments, which are always values.
+  #
   # +gender+ (:neuter, :masculine or :feminine) sets the agreement of the
   # inflecting words that are not bound to a scale noun: the final group
   # below 1000 and a bare χίλια/χίλιοι/χίλιες, in both the integer part and
   # the fraction.
-  def convert(number, gender: :neuter)
+  def convert(number, gender: :neuter, notation: nil)
     raise ArgumentError, "unknown gender #{gender.inspect}" unless GENDERS.include?(gender)
 
-    number.is_a?(Integer) ? integer_words(number, gender) : decimal_words(exact(number), gender)
+    case number
+    when Integer
+      integer_words(number, gender)
+    when String
+      negative, whole, fraction = parse_written(number, notation)
+      return integer_words(negative ? -whole : whole, gender) unless fraction
+
+      convert_decimal(whole, fraction, negative: negative, gender: gender)
+    else
+      decimal_words(exact(number), gender)
+    end
   end
 
   # Reads an amount of money in euros, always with two-digit cents:
@@ -66,9 +105,10 @@ module Num2Greek
   # Zero euros are left out when there are cents, and zero cents are left out
   # entirely. Both nouns are neuter, so the words are always neuter.
   # Amounts with fractions of a cent raise ArgumentError rather than being
-  # rounded.
-  def convert_money(amount)
-    cents = exact(amount) * 100
+  # rounded. A String amount is read in +notation+, as in #convert.
+  def convert_money(amount, notation: nil)
+    value = amount.is_a?(String) ? written_value(amount, notation) : exact(amount)
+    cents = value * 100
     raise ArgumentError, "#{amount} has fractions of a cent" unless cents.denominator == 1
 
     euros, cents = cents.to_i.abs.divmod(100)
@@ -77,7 +117,7 @@ module Num2Greek
     parts << "#{integer_words(cents, :neuter)} #{cents == 1 ? "λεπτό" : "λεπτά"}" if cents.positive?
 
     words = parts.join(" και ")
-    amount.negative? ? "μείον #{words}" : words
+    value.negative? ? "μείον #{words}" : words
   end
 
   # Reads a decimal from its written parts, keeping every fractional digit,
@@ -126,6 +166,25 @@ module Num2Greek
     else
       raise ArgumentError, "expected a number, got #{number.class}"
     end
+  end
+
+  # Splits text into [negative, whole Integer, fraction digits String or nil].
+  def parse_written(text, notation)
+    notation ||= notation_from_locale
+    raise ArgumentError, "unknown notation #{notation.inspect}" unless NOTATIONS.include?(notation)
+
+    match = WRITTEN.fetch(notation).match(text)
+    raise ArgumentError, "invalid number: #{text} (#{notation} notation)" unless match
+
+    whole = Integer(match[:whole].delete("."), 10)
+    [match[:sign] == "-", whole, match[:fraction]]
+  end
+
+  # The exact value of a number written as text.
+  def written_value(text, notation)
+    negative, whole, fraction = parse_written(text, notation)
+    value = whole + (fraction ? Rational(fraction.to_i, 10**fraction.size) : 0)
+    negative ? -value : value
   end
 
   def decimal_words(number, gender)
@@ -208,5 +267,5 @@ module Num2Greek
     GENDER_FORMS[gender].fetch(number) { SMALL[number] }
   end
 
-  private_class_method :exact, :integer_words, :decimal_words, :decimal_places, :below_thousand, :small
+  private_class_method :exact, :parse_written, :written_value, :integer_words, :decimal_words, :decimal_places, :below_thousand, :small
 end
