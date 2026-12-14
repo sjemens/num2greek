@@ -32,11 +32,25 @@ Numeric arguments are values, read in the usual programming notation, so `1.234`
 | `:c` | period | none | `1234.5` |
 | `:greek` | comma | period, in groups of three | `1.234,5` |
 
-Underscores between digits (`1_234`) work in both. Without `notation:`, it is taken from the locale: the first of `LC_ALL`, `LC_NUMERIC` and `LANG` that is set. A Greek locale (`el_GR`, `el_CY`, ...) gives `:greek`, and anything else gives `:c`. `Num2Greek.notation_from_locale` returns the notation it would pick.
+Underscores between digits (`1_234`) work in both. Without `notation:`, it is taken from the locale: the first of `LC_ALL`, `LC_NUMERIC` and `LANG` that is set. A Greek locale (`el_GR`, `el_CY`, ...) gives `:greek`, and anything else gives `:c`. `Num2Greek.notation_from_locale` returns the notation it would pick. To use something else, set `Num2Greek.default_notation` to `:c`, `:greek`, or a callable that returns one; `nil` goes back to the environment.
 
 Text keeps its fractional digits as written, trailing zeros included, so `"1.50"` reads `ένα κόμμα πενήντα`. A number has no written form, so `convert(1.50)` reads as `1.5`. `convert_decimal` takes the integer part and the fraction digits directly (it also takes `negative:` and `gender:`).
 
 `convert_money` reads amounts in euros with two-digit cents. It leaves out zero euros when there are cents, and zero cents entirely. Fractions of a cent raise `ArgumentError` rather than being rounded. It also accepts a String, read in the same notations, with an optional `notation:`.
+
+## Rails
+
+Add the gem to your Gemfile and it hooks into Rails on its own:
+
+- Text without `notation:` follows `I18n.locale`, the language of the current request, instead of the server's environment: a Greek locale (`:el`, `:"el-GR"`, ...) gives `:greek`, any other gives `:c`. To use the environment instead, set `Num2Greek.default_notation = nil` in an initializer; to fix one notation, set it to `:c` or `:greek`.
+- Views get two helpers, which take the same options as `convert` and `convert_money`:
+
+```erb
+<%= number_to_greek_words(invoice.quantity, gender: :feminine) %>
+<%= number_to_greek_money(invoice.total) %>
+```
+
+Like Rails' own number helpers, they return `nil` for `nil`, and also for a blank string such as an empty form field. Invalid input raises. Outside Rails, `include Num2Greek::Helper` to get them.
 
 ## Command line
 
@@ -66,5 +80,6 @@ Numbers are read in the notation from `-n`/`--notation` (`c` or `greek`), which 
 
 ```sh
 bundle install
-bundle exec rake
+bundle exec rake              # all tests
+bundle exec rake test:rails   # only the Rails integration tests
 ```

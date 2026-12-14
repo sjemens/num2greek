@@ -11,6 +11,7 @@ Num2Greek.convert(number, gender: :neuter, notation: nil)   # gender: :neuter | 
 Num2Greek.convert_money(amount, notation: nil)               # euros and cents
 Num2Greek.convert_decimal(whole, "fraction digits", negative: false, gender: :neuter)
 Num2Greek.notation_from_locale(env = ENV)                    # => :c | :greek
+Num2Greek.default_notation = :c | :greek | callable | nil    # where text's default notation comes from
 ```
 
 It accepts Integers, plus Floats, Rationals and BigDecimals that have a finite decimal expansion, plus Strings. It supports |n| ≤ 10^15 − 1 (`Num2Greek::MAX`), with at most 15 significant digits after the decimal point. Negative numbers get the prefix `μείον`. A non-number, text that doesn't match the notation, a non-terminating fraction, NaN or Infinity, or an unknown gender raises `ArgumentError`. A number out of range raises `RangeError`.
@@ -19,13 +20,15 @@ It accepts Integers, plus Floats, Rationals and BigDecimals that have a finite d
 
 ```sh
 bundle install
-bundle exec rake                                                    # run all tests (default task)
+bundle exec rake                                                    # run all tests (default task: test + test:rails)
+bundle exec rake test                                               # library, CLI and helper tests only
+bundle exec rake test:rails                                         # Rails integration tests only
 bundle exec ruby -Itest test/num2greek_test.rb -n test_gender       # run one test
 bundle exec ruby -Itest test/num2greek_test.rb -n /thousand/        # run tests matching a pattern
 exe/num2greek -g feminine 21                                        # run the command-line tool from the checkout
 ```
 
-Tests use Minitest. `bigdecimal` is in the Gemfile only because the tests use it (it is no longer a default gem in Ruby 3.4). The library must not require it. A good way to check a change is to add `assert_greek "expected words", number` cases to `test/num2greek_test.rb`.
+Tests use Minitest. `bigdecimal` and `railties` are in the Gemfile only for the tests (bigdecimal is no longer a default gem in Ruby 3.4). The gem has no runtime dependencies, and the library must not require either. A good way to check a change is to add `assert_greek "expected words", number` cases to `test/num2greek_test.rb`.
 
 ## How the conversion works (`lib/num2greek.rb`)
 
@@ -42,11 +45,20 @@ Tests use Minitest. `bigdecimal` is in the Gemfile only because the tests use it
 
 - **Money**: `convert_money(amount)` multiplies the exact `Rational` by 100 and splits it into euros and cents (`2.5` → `δύο ευρώ και πενήντα λεπτά`). Both ευρώ (indeclinable) and λεπτό/λεπτά are neuter, so it takes no `gender:`. It raises rather than rounds when there are fractions of a cent. Note that this includes Float noise like `0.1 + 0.2`.
 - The private `exact(number)` is the single place that validates numeric input and converts it to an exact `Rational`. `convert` and `convert_money` both rely on it.
-- **Text input and notation.** Numeric arguments are always values in C notation (`1.234` is one point two three four), and `notation:` has no effect on them. Strings go through the private `parse_written`, which matches `WRITTEN[notation]` and returns `[negative, whole, fraction digits]`. `:c` means a decimal point and no thousands separator. `:greek` means periods group thousands in exact threes, and a comma marks decimals. A `notation:` of `nil` falls back to `notation_from_locale`: the first set variable of `LC_ALL`, `LC_NUMERIC`, `LANG` (POSIX order), where `el*` gives `:greek` and anything else, including no locale, gives `:c`. `convert` sends string decimals to `convert_decimal` with the digits as written (`"1.50"` → `πενήντα`). `convert_money` uses `written_value` to get an exact `Rational`, so cents are by value (`"2.5"` and `"2.50"` → `πενήντα λεπτά`). Because the default depends on the environment, tests pass an explicit `notation:` or `env:`, except `test_string_uses_locale_by_default`, which sets `ENV` and restores it.
+- **Text input and notation.** Numeric arguments are always values in C notation (`1.234` is one point two three four), and `notation:` has no effect on them. Strings go through the private `parse_written`, which matches `WRITTEN[notation]` and returns `[negative, whole, fraction digits]`. `:c` means a decimal point and no thousands separator. `:greek` means periods group thousands in exact threes, and a comma marks decimals. A `notation:` of `nil` falls back to `default_notation`, which uses the `Num2Greek.default_notation=` setting (a Symbol, or a callable checked on every call) or, when that is unset, `notation_from_locale`: the first set variable of `LC_ALL`, `LC_NUMERIC`, `LANG` (POSIX order), where `el*` gives `:greek` and anything else, including no locale, gives `:c`. `convert` sends string decimals to `convert_decimal` with the digits as written (`"1.50"` → `πενήντα`). `convert_money` uses `written_value` to get an exact `Rational`, so cents are by value (`"2.5"` and `"2.50"` → `πενήντα λεπτά`). Because the default depends on the environment, tests pass an explicit `notation:` or `env:`, except `test_string_uses_locale_by_default`, which sets `ENV` and restores it. Tests that set `default_notation` must reset it to `nil` (see `with_default_notation`).
+- Every result is a new, unfrozen String. Words come from frozen constants, so a bare constant must be `dup`ed before it's returned (see the zero case in `integer_words`).
 
 ## Command-line tool
 
 `exe/num2greek` is a thin wrapper around `Num2Greek::CLI` in `lib/num2greek/cli.rb`. `lib/num2greek.rb` does not load the CLI, so the library never pulls in `optparse`. The CLI takes its streams as arguments, and `test/cli_test.rb` tests it with `StringIO` instead of starting a process. Arguments that look like numbers are separated out before `OptionParser` runs, because it would otherwise reject `-5` as an unknown option. All parsing happens in the library: the CLI passes each argument as a String to `convert` or `convert_money` with its notation. `CLI::NUMBER_LIKE` is deliberately loose, and only decides what to keep away from `OptionParser`. `-n/--notation` overrides the default, which comes from `Num2Greek.notation_from_locale(env)`. `CLI.start` takes `env:` (default `ENV`) so tests can pick a locale, and `run_cli` in `test/cli_test.rb` defaults to a Greek one. Combining `--money` with `--gender` is a usage error (exit code 2), because money words are always neuter. The gemspec's `bindir`/`executables` point at `exe/`.
+
+## Rails integration
+
+There's no runtime dependency on Rails. The last line of `lib/num2greek.rb` requires `lib/num2greek/railtie.rb` only if `Rails::Railtie` is already defined. That's the case in a Rails app, because `config/application.rb` loads Rails before `Bundler.require`. The Railtie does two things:
+- It sets `Num2Greek.default_notation` to a lambda over `I18n.locale`, so text follows the request's language, not the server's `LANG`. `I18n.locale` is per thread, which keeps this safe under Puma.
+- It includes `Num2Greek::Helper` (`lib/num2greek/helper.rb`) into ActionView. `number_to_greek_words` and `number_to_greek_money` return `nil` for `nil` and blank strings, and otherwise delegate to the library.
+
+`test/rails/railtie_test.rb` boots a minimal Rails app, so the `test:rails` task runs it in a separate process: the app's boot changes `default_notation` for the whole process. The `test` task deliberately matches only `test/*_test.rb`.
 
 ## Documentation
 

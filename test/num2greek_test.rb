@@ -142,6 +142,59 @@ class Num2GreekTest < Minitest::Test
     ENV.update({ "LC_ALL" => nil, "LC_NUMERIC" => nil, "LANG" => nil }.merge(original))
   end
 
+  def test_results_are_never_frozen
+    [0, -0, 5, 1000, 1.5, "0", "0.0"].each do |number|
+      refute_predicate Num2Greek.convert(number, notation: :c), :frozen?, number.inspect
+    end
+    refute_predicate Num2Greek.convert_money(0), :frozen?
+    refute_predicate Num2Greek.convert_decimal(0, "0"), :frozen?
+    assert_equal "μηδέν ευρώ", Num2Greek.convert(0) << " ευρώ"
+    assert_equal "μηδέν", Num2Greek.convert(0), "the shared constant must not have changed"
+  end
+
+  def with_default_notation(setting)
+    Num2Greek.default_notation = setting
+    yield
+  ensure
+    Num2Greek.default_notation = nil
+  end
+
+  def test_default_notation_symbol
+    with_default_notation(:greek) { assert_greek "χίλια", "1.000" }
+    with_default_notation(:c) { assert_greek "ένα κόμμα μηδέν μηδέν μηδέν", "1.000" }
+  end
+
+  def test_default_notation_callable_is_checked_on_every_call
+    current = :c
+    with_default_notation(-> { current }) do
+      assert_greek "ένα κόμμα πέντε", "1.5"
+      current = :greek
+      assert_greek "ένα κόμμα πέντε", "1,5"
+    end
+  end
+
+  def test_explicit_notation_beats_default_notation
+    with_default_notation(:greek) { assert_greek "ένα κόμμα πέντε", "1.5", notation: :c }
+  end
+
+  def test_default_notation_nil_uses_environment
+    with_default_notation(nil) { assert_equal Num2Greek.notation_from_locale, Num2Greek.default_notation }
+  end
+
+  def test_invalid_default_notation
+    assert_raises(ArgumentError) { Num2Greek.default_notation = :en }
+    with_default_notation(-> { :en }) do
+      assert_raises(ArgumentError) { Num2Greek.convert("1") }
+    end
+  end
+
+  def test_notation_for_locale
+    assert_equal :greek, Num2Greek.notation_for_locale(:el)
+    assert_equal :greek, Num2Greek.notation_for_locale("el-GR")
+    assert_equal :c, Num2Greek.notation_for_locale(:en)
+    assert_equal :c, Num2Greek.notation_for_locale(nil)
+  end
+
   def test_unknown_notation
     assert_raises(ArgumentError) { Num2Greek.convert("1", notation: :en) }
   end

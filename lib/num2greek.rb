@@ -59,8 +59,35 @@ module Num2Greek
   # set. Greek locales (el_GR, el_CY, ...) give :greek; anything else,
   # including no locale at all, gives :c.
   def notation_from_locale(env = ENV)
-    locale = env.values_at("LC_ALL", "LC_NUMERIC", "LANG").find { |value| value && !value.empty? }
-    locale&.start_with?("el") ? :greek : :c
+    notation_for_locale(env.values_at("LC_ALL", "LC_NUMERIC", "LANG").find { |value| value && !value.empty? })
+  end
+
+  # The notation for a locale name such as "el_GR.UTF-8", :el or "en-US":
+  # :greek for Greek locales, :c for anything else, including nil.
+  def notation_for_locale(locale)
+    locale.to_s.start_with?("el") ? :greek : :c
+  end
+
+  # The notation used for text when no notation: is given. Without a
+  # setting, it is #notation_from_locale (the process's environment).
+  #
+  # In a Rails app, the Railtie sets it to follow I18n.locale.
+  def default_notation
+    setting = @default_notation
+    notation = setting.respond_to?(:call) ? setting.call : setting
+    notation || notation_from_locale
+  end
+
+  # Sets where #default_notation comes from: :c or :greek, an object that
+  # responds to #call and returns one (checked on every conversion), or nil
+  # to go back to the environment. Set it once at boot; it is shared by all
+  # threads.
+  def default_notation=(setting)
+    unless setting.nil? || NOTATIONS.include?(setting) || setting.respond_to?(:call)
+      raise ArgumentError, "default notation must be one of #{NOTATIONS.inspect}, a callable or nil, got #{setting.inspect}"
+    end
+
+    @default_notation = setting
   end
 
   # Returns the Greek words for +number+.
@@ -72,7 +99,7 @@ module Num2Greek
   # Floats are read as they print, so 0.1 is "μηδέν κόμμα ένα".
   #
   # +number+ may also be a String, read in +notation+ (:c or :greek; by
-  # default, the one #notation_from_locale picks). Text keeps its fractional
+  # default, #default_notation). Text keeps its fractional
   # digits as written, so "1.50" in :c reads "ένα κόμμα πενήντα".
   # +notation+ has no effect on numeric arguments, which are always values.
   #
@@ -170,7 +197,7 @@ module Num2Greek
 
   # Splits text into [negative, whole Integer, fraction digits String or nil].
   def parse_written(text, notation)
-    notation ||= notation_from_locale
+    notation ||= default_notation
     raise ArgumentError, "unknown notation #{notation.inspect}" unless NOTATIONS.include?(notation)
 
     match = WRITTEN.fetch(notation).match(text)
@@ -216,7 +243,8 @@ module Num2Greek
   def integer_words(number, gender)
     raise RangeError, "#{number} is out of range (|n| <= #{MAX})" if number.abs > MAX
 
-    return SMALL[0] if number.zero?
+    # A new String, like every other result, so callers may modify it.
+    return SMALL[0].dup if number.zero?
     return "μείον #{integer_words(-number, gender)}" if number.negative?
 
     parts = []
@@ -269,3 +297,7 @@ module Num2Greek
 
   private_class_method :exact, :parse_written, :written_value, :integer_words, :decimal_words, :decimal_places, :below_thousand, :small
 end
+
+# Rails loads gems after Rails itself (Bundler.require in config/application.rb),
+# so the Railtie is picked up there and nowhere else.
+require_relative "num2greek/railtie" if defined?(Rails::Railtie)
