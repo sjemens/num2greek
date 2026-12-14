@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "bigdecimal"
 
 class Num2GreekTest < Minitest::Test
   def assert_greek(expected, number, **opts)
@@ -60,12 +61,38 @@ class Num2GreekTest < Minitest::Test
     assert_greek "ένα εκατομμύριο μία", 1_000_001, gender: :feminine
   end
 
+  def test_decimals
+    assert_greek "ένα κόμμα πέντε", 1.5
+    assert_greek "τρία κόμμα μηδέν πέντε", 3.05
+    assert_greek "μείον μηδέν κόμμα πέντε", -0.5
+    assert_greek "μηδέν κόμμα ένα", 0.1
+    assert_greek "μηδέν κόμμα μηδέν μηδέν μηδέν μηδέν ένα", 1e-5
+    assert_greek "δύο", 2.0
+    assert_greek "μηδέν κόμμα είκοσι πέντε", Rational(1, 4)
+    assert_greek "χίλια διακόσια τριάντα τέσσερα κόμμα πέντε χιλιάδες εξακόσια εβδομήντα οκτώ", 1234.5678
+    assert_greek "δώδεκα κόμμα πέντε", BigDecimal("12.50")
+  end
+
+  def test_decimal_gender
+    assert_greek "μία κόμμα τρεις", 1.3, gender: :feminine
+    assert_greek "ένας κόμμα ένας", 1.1, gender: :masculine
+  end
+
+  def test_invalid_decimals
+    assert_raises(ArgumentError) { Num2Greek.convert(Rational(1, 3)) }
+    assert_raises(ArgumentError) { Num2Greek.convert(Float::NAN) }
+    assert_raises(ArgumentError) { Num2Greek.convert(Float::INFINITY) }
+    assert_raises(ArgumentError) { Num2Greek.convert(Complex(1, 2)) }
+    assert_raises(RangeError) { Num2Greek.convert(0.1 + 0.2) }
+    assert_raises(RangeError) { Num2Greek.convert(1e15) }
+  end
+
   def test_negative
     assert_greek "μείον πέντε", -5
   end
 
   def test_invalid_input
-    assert_raises(ArgumentError) { Num2Greek.convert(1.5) }
+    assert_raises(ArgumentError) { Num2Greek.convert("1") }
     assert_raises(ArgumentError) { Num2Greek.convert(1, gender: :plural) }
     assert_raises(RangeError) { Num2Greek.convert(10**15) }
     assert_equal "εννιακόσια ενενήντα εννέα τρισεκατομμύρια εννιακόσια ενενήντα εννέα δισεκατομμύρια εννιακόσια ενενήντα εννέα εκατομμύρια εννιακόσιες ενενήντα εννέα χιλιάδες εννιακόσια ενενήντα εννέα",

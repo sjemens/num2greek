@@ -41,16 +41,74 @@ module Num2Greek
 
   # Returns the Greek words for +number+.
   #
+  # +number+ is an Integer or any real number with a finite decimal
+  # expansion: a Float, a Rational such as 1/4, or a BigDecimal. Decimals are
+  # read as "<integer part> κόμμα <fractional digits>", with each leading zero
+  # of the fraction read as μηδέν: 3.05 => "τρία κόμμα μηδέν πέντε".
+  # Floats are read as they print, so 0.1 is "μηδέν κόμμα ένα".
+  #
   # +gender+ (:neuter, :masculine or :feminine) sets the agreement of the
   # inflecting words that are not bound to a scale noun: the final group
-  # below 1000 and a bare χίλια/χίλιοι/χίλιες.
+  # below 1000 and a bare χίλια/χίλιοι/χίλιες, in both the integer part and
+  # the fraction.
   def convert(number, gender: :neuter)
-    raise ArgumentError, "expected an Integer, got #{number.class}" unless number.is_a?(Integer)
     raise ArgumentError, "unknown gender #{gender.inspect}" unless GENDERS.include?(gender)
+
+    case number
+    when Integer
+      integer_words(number, gender)
+    when Float
+      raise ArgumentError, "#{number} is not a finite number" unless number.finite?
+
+      # Float#to_s gives the shortest decimal that round-trips, not the binary value.
+      decimal_words(Rational(number.to_s), gender)
+    when Numeric
+      raise ArgumentError, "#{number} is not a real number" unless number.real?
+
+      decimal_words(number.to_r, gender)
+    else
+      raise ArgumentError, "expected a number, got #{number.class}"
+    end
+  end
+
+  def decimal_words(number, gender)
+    return integer_words(number.to_i, gender) if number.denominator == 1
+
+    places = decimal_places(number)
+    whole = number.abs.truncate
+    fraction = ((number.abs - whole) * (10**places)).to_i
+    if fraction > MAX
+      raise RangeError, "#{number.to_f} has too many decimal digits (at most #{MAX.digits.size})"
+    end
+
+    leading_zeros = places - fraction.digits.size
+    words = [integer_words(whole, gender), "κόμμα", *([SMALL[0]] * leading_zeros), integer_words(fraction, gender)]
+    words.unshift("μείον") if number.negative?
+    words.join(" ")
+  end
+
+  # Number of decimal places in the expansion of +number+, which is finite
+  # only when its denominator has no prime factors other than 2 and 5.
+  def decimal_places(number)
+    denominator = number.denominator
+    counts = [2, 5].map do |prime|
+      count = 0
+      while (denominator % prime).zero?
+        denominator /= prime
+        count += 1
+      end
+      count
+    end
+    raise ArgumentError, "#{number} has no finite decimal expansion" unless denominator == 1
+
+    counts.max
+  end
+
+  def integer_words(number, gender)
     raise RangeError, "#{number} is out of range (|n| <= #{MAX})" if number.abs > MAX
 
     return SMALL[0] if number.zero?
-    return "μείον #{convert(-number, gender: gender)}" if number.negative?
+    return "μείον #{integer_words(-number, gender)}" if number.negative?
 
     parts = []
     rest = number
@@ -100,5 +158,5 @@ module Num2Greek
     GENDER_FORMS[gender].fetch(number) { SMALL[number] }
   end
 
-  private_class_method :below_thousand, :small
+  private_class_method :integer_words, :decimal_words, :decimal_places, :below_thousand, :small
 end

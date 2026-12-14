@@ -30,11 +30,21 @@ class CLITest < Minitest::Test
                  run_cli("1.000", "1.000.000", "-12.345")
   end
 
-  def test_malformed_grouping_and_decimals_are_invalid
-    status, out, err = run_cli("1.5", "1.0000", "1000.000", ".000", "1.", "1,000", "1,5", "1.000_000")
+  def test_decimal_comma
+    assert_equal [0, "ένα κόμμα πέντε\nμείον μηδέν κόμμα μηδέν πέντε\nχίλια διακόσια τριάντα τέσσερα κόμμα πενήντα έξι\n", ""],
+                 run_cli("1,5", "-0,05", "1.234,56")
+    assert_equal [0, "μία κόμμα τρεις\n", ""], run_cli("-g", "feminine", "1,3")
+  end
+
+  def test_trailing_zeros_in_fraction_are_dropped
+    assert_equal [0, "ένα κόμμα πέντε\nένα\n", ""], run_cli("1,50", "1,000")
+  end
+
+  def test_malformed_numbers_are_invalid
+    status, out, err = run_cli("1.5", "1.0000", "1000.000", ".000", "1.", "1,", ",5", "1,5,5", "1,5.000", "1.000_000")
     assert_equal 1, status
     assert_empty out
-    assert_equal 8, err.lines.count { |line| line.include?("invalid number") }
+    assert_equal 10, err.lines.count { |line| line.include?("invalid number") }
   end
 
   def test_numbers_from_stdin

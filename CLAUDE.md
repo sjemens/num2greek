@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Num2Greek.convert(number, gender: :neuter)  # :neuter | :masculine | :feminine
 ```
 
-It supports |n| ≤ 10^15 − 1 (`Num2Greek::MAX`). Negative numbers get the prefix `μείον`. A non-Integer or an unknown gender raises `ArgumentError`, and a number out of range raises `RangeError`.
+It accepts Integers, plus Floats, Rationals and BigDecimals that have a finite decimal expansion. It supports |n| ≤ 10^15 − 1 (`Num2Greek::MAX`), with at most 15 significant digits after the decimal point. Negative numbers get the prefix `μείον`. A non-number, a non-terminating fraction, NaN or Infinity, or an unknown gender raises `ArgumentError`. A number out of range raises `RangeError`.
 
 ## Commands
 
@@ -22,7 +22,7 @@ bundle exec ruby -Itest test/num2greek_test.rb -n /thousand/        # run tests 
 exe/num2greek -g feminine 21                                        # run the command-line tool from the checkout
 ```
 
-Tests use Minitest. A good way to check a change is to add `assert_greek "expected words", number` cases to `test/num2greek_test.rb`.
+Tests use Minitest. `bigdecimal` is in the Gemfile only because the tests use it (it is no longer a default gem in Ruby 3.4). The library must not require it. A good way to check a change is to add `assert_greek "expected words", number` cases to `test/num2greek_test.rb`.
 
 ## How the conversion works (`lib/num2greek.rb`)
 
@@ -33,10 +33,11 @@ Tests use Minitest. A good way to check a change is to add `assert_greek "expect
   - The `gender:` option only affects the last group below 1000 and a bare 1000 (`χίλια`, `χίλιοι`, `χίλιες`).
 - Below 20, only 1, 3, 4, 13 and 14 change with gender (`GENDER_FORMS`). Hundreds from 200 to 900 and χίλι- are stored as stems, and `ENDINGS` adds `-α`, `-οι` or `-ες`.
 - 100 is `εκατό` on its own and `εκατόν` when more follows. It does not change with gender.
+- **Decimals** go through `decimal_words`, which reads them as `<integer part> κόμμα <leading μηδέν per leading zero> <fraction as an integer>` (`3.05` → `τρία κόμμα μηδέν πέντε`). Both parts get the requested gender. Every non-Integer is first converted to an exact `Rational`. A Float is converted through `Float#to_s`, so it reads as it prints (`0.1`, not its binary value). Trailing zeros are lost at this step.
 
 ## Command-line tool
 
-`exe/num2greek` is a thin wrapper around `Num2Greek::CLI` in `lib/num2greek/cli.rb`. `lib/num2greek.rb` does not load the CLI, so the library never pulls in `optparse`. The CLI takes its streams as arguments, and `test/cli_test.rb` tests it with `StringIO` instead of starting a process. Arguments that look like numbers are separated out before `OptionParser` runs, because it would otherwise reject `-5` as an unknown option. `CLI::NUMBER` also accepts the Greek thousands separator, a period, only in exact groups of three (`1.000.000`), and the periods are stripped before `Integer()`. The command deliberately rejects commas and decimals: in Greek a comma is the decimal mark, and the library only handles integers. The gemspec's `bindir`/`executables` point at `exe/`.
+`exe/num2greek` is a thin wrapper around `Num2Greek::CLI` in `lib/num2greek/cli.rb`. `lib/num2greek.rb` does not load the CLI, so the library never pulls in `optparse`. The CLI takes its streams as arguments, and `test/cli_test.rb` tests it with `StringIO` instead of starting a process. Arguments that look like numbers are separated out before `OptionParser` runs, because it would otherwise reject `-5` as an unknown option. `CLI::NUMBER` also accepts the Greek thousands separator, a period, only in exact groups of three (`1.000.000`), and the periods are stripped before `Integer()`. A Greek decimal comma may follow (`1.234,56`). `CLI#parse` turns decimals into an exact `Rational`, never a Float. Because of that, `1,50` reads like `1,5`, and `1,000` reads as `ένα`. The gemspec's `bindir`/`executables` point at `exe/`.
 
 ## Spelling conventions
 

@@ -10,8 +10,9 @@ module Num2Greek
   # arguments, or one or more per line from standard input when there are none.
   class CLI
     # Plain digits (optionally with underscores), or digits grouped in threes
-    # with the Greek thousands separator, a period: 1.000.000
-    NUMBER = /\A[+-]?(?:\d[\d_]*|\d{1,3}(?:\.\d{3})+)\z/
+    # with the Greek thousands separator, a period: 1.000.000. A Greek decimal
+    # comma and fractional digits may follow: 1.234,56
+    NUMBER = /\A[+-]?(?:\d[\d_]*|\d{1,3}(?:\.\d{3})+)(?:,\d+)?\z/
 
     def self.start(argv = ARGV, stdin: $stdin, stdout: $stdout, stderr: $stderr)
       new(stdin: stdin, stdout: stdout, stderr: stderr).run(argv)
@@ -42,11 +43,17 @@ module Num2Greek
     def print_words(arg)
       raise ArgumentError, "invalid number: #{arg}" unless arg.match?(NUMBER)
 
-      @stdout.puts Num2Greek.convert(Integer(arg.delete("."), 10), gender: @gender)
+      @stdout.puts Num2Greek.convert(parse(arg), gender: @gender)
       true
     rescue ArgumentError, RangeError => e
       @stderr.puts "num2greek: #{e.message}"
       false
+    end
+
+    # Integer for whole numbers, exact Rational for decimals.
+    def parse(arg)
+      whole, fraction = arg.delete(".").split(",")
+      fraction ? Rational("#{whole}.#{fraction}") : Integer(whole, 10)
     end
 
     def parser
@@ -54,7 +61,8 @@ module Num2Greek
         opts.banner = "Usage: num2greek [-g GENDER] [NUMBER...]"
         opts.separator ""
         opts.separator "Reads numbers from standard input when none are given."
-        opts.separator "Thousands may be grouped with periods, as in Greek: 1.000.000"
+        opts.separator "Numbers use Greek notation: periods group thousands and a comma"
+        opts.separator "marks decimals, as in 1.234,56"
         opts.separator ""
         opts.on("-g", "--gender GENDER", Num2Greek::GENDERS,
                 "neuter (default), masculine or feminine") { |g| @gender = g }
