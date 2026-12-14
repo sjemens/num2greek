@@ -7,7 +7,8 @@ Gem::Specification.new do |spec|
   spec.version = Num2Greek::VERSION
   spec.summary = "Convert numbers to Modern Greek words"
   spec.license = "MIT"
-  spec.authors = ["Asterios Dimitriou <asterios@pci.gr>"]
+  spec.authors = ["Asterios Dimitriou"]
+  spec.email = ["asterios@pci.gr"]
   spec.required_ruby_version = ">= 3.1"
   spec.files = Dir["lib/**/*.rb", "README.md", "LICENSE"]
   spec.require_paths = ["lib"]
