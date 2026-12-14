@@ -1,5 +1,7 @@
 # num2greek
 
+**English** | [Ελληνικά](README.el.md)
+
 Convert numbers to Modern Greek words.
 
 ```ruby

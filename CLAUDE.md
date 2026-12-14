@@ -48,6 +48,10 @@ Tests use Minitest. `bigdecimal` is in the Gemfile only because the tests use it
 
 `exe/num2greek` is a thin wrapper around `Num2Greek::CLI` in `lib/num2greek/cli.rb`. `lib/num2greek.rb` does not load the CLI, so the library never pulls in `optparse`. The CLI takes its streams as arguments, and `test/cli_test.rb` tests it with `StringIO` instead of starting a process. Arguments that look like numbers are separated out before `OptionParser` runs, because it would otherwise reject `-5` as an unknown option. All parsing happens in the library: the CLI passes each argument as a String to `convert` or `convert_money` with its notation. `CLI::NUMBER_LIKE` is deliberately loose, and only decides what to keep away from `OptionParser`. `-n/--notation` overrides the default, which comes from `Num2Greek.notation_from_locale(env)`. `CLI.start` takes `env:` (default `ENV`) so tests can pick a locale, and `run_cli` in `test/cli_test.rb` defaults to a Greek one. Combining `--money` with `--gender` is a usage error (exit code 2), because money words are always neuter. The gemspec's `bindir`/`executables` point at `exe/`.
 
+## Documentation
+
+`README.md` (English) and `README.el.md` (Greek) are translations of each other. Change both together, and keep their code blocks identical.
+
 ## Spelling conventions
 
 The library uses the standard forms `επτά`, `οκτώ`, `εννέα`, `δεκαεννέα` and `εννιακόσια`, not the colloquial `εφτά`, `οχτώ` or `εννιά`. Keep accents exact: the one-syllable `τρεις` has no accent, but `δεκατρείς` does. Source files contain Greek text, so keep the `# frozen_string_literal: true` header and UTF-8 encoding.

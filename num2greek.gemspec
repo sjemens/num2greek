@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
   spec.authors = ["Asterios Dimitriou"]
   spec.email = ["asterios@pci.gr"]
   spec.required_ruby_version = ">= 3.1"
-  spec.files = Dir["lib/**/*.rb", "exe/*", "README.md", "LICENSE"]
+  spec.files = Dir["lib/**/*.rb", "exe/*", "README.md", "README.el.md", "LICENSE"]
   spec.bindir = "exe"
   spec.executables = ["num2greek"]
   spec.require_paths = ["lib"]
