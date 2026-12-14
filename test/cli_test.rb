@@ -25,6 +25,18 @@ class CLITest < Minitest::Test
     assert_equal [0, "μείον πέντε\n", ""], run_cli("-5")
   end
 
+  def test_greek_thousands_separator
+    assert_equal [0, "χίλια\nένα εκατομμύριο\nμείον δώδεκα χιλιάδες τριακόσια σαράντα πέντε\n", ""],
+                 run_cli("1.000", "1.000.000", "-12.345")
+  end
+
+  def test_malformed_grouping_and_decimals_are_invalid
+    status, out, err = run_cli("1.5", "1.0000", "1000.000", ".000", "1.", "1,000", "1,5", "1.000_000")
+    assert_equal 1, status
+    assert_empty out
+    assert_equal 8, err.lines.count { |line| line.include?("invalid number") }
+  end
+
   def test_numbers_from_stdin
     assert_equal [0, "ένα\nδύο\nτρία\n", ""], run_cli(input: "1 2\n3\n")
   end

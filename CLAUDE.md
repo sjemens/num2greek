@@ -36,7 +36,7 @@ Tests use Minitest. A good way to check a change is to add `assert_greek "expect
 
 ## Command-line tool
 
-`exe/num2greek` is a thin wrapper around `Num2Greek::CLI` in `lib/num2greek/cli.rb`. `lib/num2greek.rb` does not load the CLI, so the library never pulls in `optparse`. The CLI takes its streams as arguments, and `test/cli_test.rb` tests it with `StringIO` instead of starting a process. Arguments that look like numbers are separated out before `OptionParser` runs, because it would otherwise reject `-5` as an unknown option. The gemspec's `bindir`/`executables` point at `exe/`.
+`exe/num2greek` is a thin wrapper around `Num2Greek::CLI` in `lib/num2greek/cli.rb`. `lib/num2greek.rb` does not load the CLI, so the library never pulls in `optparse`. The CLI takes its streams as arguments, and `test/cli_test.rb` tests it with `StringIO` instead of starting a process. Arguments that look like numbers are separated out before `OptionParser` runs, because it would otherwise reject `-5` as an unknown option. `CLI::NUMBER` also accepts the Greek thousands separator, a period, only in exact groups of three (`1.000.000`), and the periods are stripped before `Integer()`. The command deliberately rejects commas and decimals: in Greek a comma is the decimal mark, and the library only handles integers. The gemspec's `bindir`/`executables` point at `exe/`.
 
 ## Spelling conventions
 

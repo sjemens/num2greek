@@ -26,7 +26,7 @@ $ echo "13 300" | num2greek
 τριακόσια
 ```
 
-It prints one line per number and reads standard input when no numbers are given. It exits with 1 if any number is invalid or out of range, and with 2 for a bad option.
+Thousands may be grouped with periods, as in Greek (`1.000.000`). Commas and decimals are rejected. It prints one line per number and reads standard input when no numbers are given. It exits with 1 if any number is invalid or out of range, and with 2 for a bad option.
 
 ## Development
 

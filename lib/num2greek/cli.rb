@@ -9,7 +9,9 @@ module Num2Greek
   # Prints one line of Greek words per number. Numbers come from the
   # arguments, or one or more per line from standard input when there are none.
   class CLI
-    NUMBER = /\A[+-]?\d[\d_]*\z/
+    # Plain digits (optionally with underscores), or digits grouped in threes
+    # with the Greek thousands separator, a period: 1.000.000
+    NUMBER = /\A[+-]?(?:\d[\d_]*|\d{1,3}(?:\.\d{3})+)\z/
 
     def self.start(argv = ARGV, stdin: $stdin, stdout: $stdout, stderr: $stderr)
       new(stdin: stdin, stdout: stdout, stderr: stderr).run(argv)
@@ -40,7 +42,7 @@ module Num2Greek
     def print_words(arg)
       raise ArgumentError, "invalid number: #{arg}" unless arg.match?(NUMBER)
 
-      @stdout.puts Num2Greek.convert(Integer(arg, 10), gender: @gender)
+      @stdout.puts Num2Greek.convert(Integer(arg.delete("."), 10), gender: @gender)
       true
     rescue ArgumentError, RangeError => e
       @stderr.puts "num2greek: #{e.message}"
@@ -52,6 +54,7 @@ module Num2Greek
         opts.banner = "Usage: num2greek [-g GENDER] [NUMBER...]"
         opts.separator ""
         opts.separator "Reads numbers from standard input when none are given."
+        opts.separator "Thousands may be grouped with periods, as in Greek: 1.000.000"
         opts.separator ""
         opts.on("-g", "--gender GENDER", Num2Greek::GENDERS,
                 "neuter (default), masculine or feminine") { |g| @gender = g }
