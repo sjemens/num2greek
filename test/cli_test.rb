@@ -54,6 +54,30 @@ class CLITest < Minitest::Test
     assert_equal 10, err.lines.count { |line| line.include?("invalid number") }
   end
 
+  def test_money
+    assert_equal [0, "ένα ευρώ\nδύο ευρώ και πενήντα λεπτά\nχίλια διακόσια ευρώ και πέντε λεπτά\nμείον πενήντα λεπτά\n", ""],
+                 run_cli("--money", "1", "2,5", "1.200,05", "-0,50")
+    assert_equal [0, "ένα λεπτό\n", ""], run_cli("0,01", "-m")
+  end
+
+  def test_money_from_stdin
+    assert_equal [0, "τρία ευρώ\nενενήντα εννέα λεπτά\n", ""], run_cli("-m", input: "3,00 0,99\n")
+  end
+
+  def test_money_rejects_fractions_of_a_cent
+    status, out, err = run_cli("-m", "1,005", "2")
+    assert_equal 1, status
+    assert_equal "δύο ευρώ\n", out
+    assert_equal "num2greek: 1,005 has fractions of a cent\n", err
+  end
+
+  def test_money_with_gender_is_an_error
+    status, out, err = run_cli("-m", "-g", "feminine", "1")
+    assert_equal 2, status
+    assert_empty out
+    assert_match "--gender cannot be used with --money", err
+  end
+
   def test_numbers_from_stdin
     assert_equal [0, "ένα\nδύο\nτρία\n", ""], run_cli(input: "1 2\n3\n")
   end

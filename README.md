@@ -28,12 +28,15 @@ $ num2greek 1984 -5
 μείον πέντε
 $ num2greek -g feminine 21
 είκοσι μία
+$ num2greek --money 2,5 0,01
+δύο ευρώ και πενήντα λεπτά
+ένα λεπτό
 $ echo "13 300" | num2greek
 δεκατρία
 τριακόσια
 ```
 
-Numbers use Greek notation: periods group thousands and a comma marks decimals (`1.234,56`). Digits after the comma are read as written, so `1,50` reads as `ένα κόμμα πενήντα`. It prints one line per number and reads standard input when no numbers are given. It exits with 1 if any number is invalid or out of range, and with 2 for a bad option.
+Numbers use Greek notation: periods group thousands and a comma marks decimals (`1.234,56`). Digits after the comma are read as written, so `1,50` reads as `ένα κόμμα πενήντα`. With `-m`/`--money` it reads amounts in euros instead (it can't be combined with `--gender`). It prints one line per number and reads standard input when no numbers are given. It exits with 1 if any number is invalid or out of range, and with 2 for a bad option.
 
 ## Development
 
