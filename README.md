@@ -4,6 +4,25 @@
 
 Convert numbers to Modern Greek words.
 
+## Installation
+
+The gem is not published on RubyGems.org yet, so install it from GitHub with Bundler. This works the same in a Rails app and in any other project with a Gemfile:
+
+```ruby
+# Gemfile
+gem "num2greek", github: "sjemens/num2greek", tag: "v0.4.0"
+```
+
+Then run `bundle install`. Or let Bundler add the line for you (`--ref` takes a tag):
+
+```sh
+bundle add num2greek --github sjemens/num2greek --ref v0.4.0
+```
+
+Pinning a tag keeps you on a tested version; use `branch: "main"` instead to follow the latest code. The `num2greek` command is then available as `bundle exec num2greek`.
+
+## Usage
+
 ```ruby
 require "num2greek"
 
@@ -40,7 +59,7 @@ Text keeps its fractional digits as written, trailing zeros included, so `"1.50"
 
 ## Rails
 
-Add the gem to your Gemfile and it hooks into Rails on its own:
+Install the gem as shown under [Installation](#installation), then restart the app. It hooks into Rails on its own:
 
 - Text without `notation:` follows `I18n.locale`, the language of the current request, instead of the server's environment: a Greek locale (`:el`, `:"el-GR"`, ...) gives `:greek`, any other gives `:c`. To use the environment instead, set `Num2Greek.default_notation = nil` in an initializer; to fix one notation, set it to `:c` or `:greek`.
 - Views get two helpers, which take the same options as `convert` and `convert_money`:

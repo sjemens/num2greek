@@ -73,7 +73,7 @@ RuboCop is configured in `.rubocop.yml`. Strings use double quotes. `TargetRubyV
 
 ## Documentation
 
-`README.md` (English) and `README.el.md` (Greek) are translations of each other. Change both together, and keep their code blocks identical.
+`README.md` (English) and `README.el.md` (Greek) are translations of each other. Change both together, and keep their code blocks identical. The gem isn't on RubyGems, so the Installation section pins a git tag (`tag: "v0.4.0"`). Update that tag in both READMEs when you tag a new version.
 
 ## Spelling conventions
 
