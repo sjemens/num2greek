@@ -19,6 +19,7 @@ bundle install
 bundle exec rake                                                    # run all tests (default task)
 bundle exec ruby -Itest test/num2greek_test.rb -n test_gender       # run one test
 bundle exec ruby -Itest test/num2greek_test.rb -n /thousand/        # run tests matching a pattern
+exe/num2greek -g feminine 21                                        # run the command-line tool from the checkout
 ```
 
 Tests use Minitest. A good way to check a change is to add `assert_greek "expected words", number` cases to `test/num2greek_test.rb`.
@@ -32,6 +33,10 @@ Tests use Minitest. A good way to check a change is to add `assert_greek "expect
   - The `gender:` option only affects the last group below 1000 and a bare 1000 (`χίλια`, `χίλιοι`, `χίλιες`).
 - Below 20, only 1, 3, 4, 13 and 14 change with gender (`GENDER_FORMS`). Hundreds from 200 to 900 and χίλι- are stored as stems, and `ENDINGS` adds `-α`, `-οι` or `-ες`.
 - 100 is `εκατό` on its own and `εκατόν` when more follows. It does not change with gender.
+
+## Command-line tool
+
+`exe/num2greek` is a thin wrapper around `Num2Greek::CLI` in `lib/num2greek/cli.rb`. `lib/num2greek.rb` does not load the CLI, so the library never pulls in `optparse`. The CLI takes its streams as arguments, and `test/cli_test.rb` tests it with `StringIO` instead of starting a process. Arguments that look like numbers are separated out before `OptionParser` runs, because it would otherwise reject `-5` as an unknown option. The gemspec's `bindir`/`executables` point at `exe/`.
 
 ## Spelling conventions
 
