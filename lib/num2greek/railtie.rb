@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "rails/railtie"
-require_relative "helper"
 
 module Num2Greek
   # Loaded automatically when the gem is required inside a Rails app.
@@ -18,7 +17,12 @@ module Num2Greek
     end
 
     initializer "num2greek.helper" do
-      ActiveSupport.on_load(:action_view) { include Num2Greek::Helper }
+      # Loaded here, not at the top: this file is required while num2greek.rb
+      # is still loading, and helper.rb requires num2greek.rb (a circular require).
+      ActiveSupport.on_load(:action_view) do
+        require_relative "helper"
+        include Num2Greek::Helper
+      end
     end
   end
 end

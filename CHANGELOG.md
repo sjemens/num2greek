@@ -17,6 +17,11 @@ The gem is not published on RubyGems.org yet; versions are git tags.
 
 - CI and release workflows use `actions/checkout@v7`.
 
+### Fixed
+
+- Loading the gem in a Rails app no longer prints a "circular require
+  considered harmful" warning when Ruby warnings are on.
+
 ## [0.4.0] - 2026-12-15
 
 ### Added
